@@ -6,7 +6,7 @@ import { ftsQuery } from './notes';
 const like = (q: string) => `%${q.replace(/[%_\\]/g, (c) => '\\' + c)}%`;
 
 /** Pesquisa universal (Ctrl+K): tarefas, notas (texto completo), projetos e etiquetas. */
-export function searchAll(db: DB, ws: number, q: string, types: SearchType[] = ['task', 'note', 'project', 'tag', 'drawing', 'board', 'file'], limit = 15): SearchHit[] {
+export function searchAll(db: DB, ws: number, q: string, types: SearchType[] = ['task', 'note', 'project', 'tag', 'drawing', 'board', 'file', 'promotion'], limit = 15): SearchHit[] {
   const query = q.trim();
   if (!query) return [];
   const s = like(query);
@@ -41,6 +41,11 @@ export function searchAll(db: DB, ws: number, q: string, types: SearchType[] = [
   if (types.includes('file')) {
     const rows = db.prepare(`SELECT id, name, folder, mode FROM attachments WHERE workspace_id = ? AND deleted_at IS NULL AND (name LIKE ? ESCAPE '\\' OR original_name LIKE ? ESCAPE '\\' OR folder LIKE ? ESCAPE '\\') ORDER BY created_at DESC LIMIT ?`).all(ws, s, s, s, limit) as { id: number; name: string; folder: string; mode: string }[];
     hits.push(...rows.map((r) => ({ type: 'file' as const, id: r.id, title: r.name, snippet: r.folder, extra: r.mode === 'internal' ? 'Biblioteca' : 'Vínculo' })));
+  }
+  if (types.includes('promotion')) {
+    const rows = db.prepare(`SELECT id, name, start_date, end_date, items FROM promotions WHERE workspace_id = ? AND deleted_at IS NULL AND (name LIKE ? ESCAPE '\\' OR items LIKE ? ESCAPE '\\' OR notes LIKE ? ESCAPE '\\') ORDER BY end_date DESC LIMIT ?`).all(ws, s, s, s, limit) as { id: number; name: string; start_date: string; end_date: string; items: string }[];
+    const br = (d: string) => d.split('-').reverse().join('/');
+    hits.push(...rows.map((r) => ({ type: 'promotion' as const, id: r.id, title: r.name, snippet: `${br(r.start_date)} a ${br(r.end_date)}` })));
   }
   return hits;
 }

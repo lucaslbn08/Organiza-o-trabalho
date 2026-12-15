@@ -5,11 +5,11 @@ import { highlight } from '../lib/text';
 
 export interface Command { id: string; label: string; hint?: string; run: () => void }
 type Result = { kind: 'cmd'; c: Command } | { kind: 'hit'; h: SearchHit };
-const KIND: Record<SearchType, string> = { task: 'Tarefa', note: 'Anotação', project: 'Projeto', tag: 'Etiqueta', drawing: 'Desenho', board: 'Quadro', file: 'Arquivo' };
-const FILTERS = [['all', 'Tudo'], ['task', 'Tarefas'], ['note', 'Anotações'], ['project', 'Projetos'], ['tag', 'Etiquetas'], ['drawing', 'Desenhos'], ['board', 'Quadros'], ['file', 'Arquivos'], ['cmd', 'Comandos']] as const;
+const KIND: Record<SearchType, string> = { task: 'Tarefa', note: 'Anotação', project: 'Projeto', tag: 'Etiqueta', drawing: 'Desenho', board: 'Quadro', file: 'Arquivo', promotion: 'Promoção' };
+const FILTERS = [['all', 'Tudo'], ['task', 'Tarefas'], ['note', 'Anotações'], ['project', 'Projetos'], ['tag', 'Etiquetas'], ['drawing', 'Desenhos'], ['board', 'Quadros'], ['file', 'Arquivos'], ['promotion', 'Promoções'], ['cmd', 'Comandos']] as const;
 
-export function CommandPalette({ commands, onClose, openTask, openProject, openNote, openCanvas, openFile }: {
-  commands: Command[]; onClose: () => void; openTask: (id: number) => void; openProject: (id: number) => void; openNote: (id: number) => void; openCanvas: (k: 'drawing' | 'board', id: number) => void; openFile: (id: number) => void;
+export function CommandPalette({ commands, onClose, openTask, openProject, openNote, openCanvas, openFile, openPromotion }: {
+  commands: Command[]; onClose: () => void; openTask: (id: number) => void; openProject: (id: number) => void; openNote: (id: number) => void; openCanvas: (k: 'drawing' | 'board', id: number) => void; openFile: (id: number) => void; openPromotion: (id: number) => void;
 }) {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>('all');
@@ -18,7 +18,7 @@ export function CommandPalette({ commands, onClose, openTask, openProject, openN
 
   useEffect(() => {
     let alive = true;
-    const types: SearchType[] = filter === 'all' ? ['task', 'note', 'project', 'tag', 'drawing', 'board', 'file'] : filter === 'cmd' ? [] : [filter];
+    const types: SearchType[] = filter === 'all' ? ['task', 'note', 'project', 'tag', 'drawing', 'board', 'file', 'promotion'] : filter === 'cmd' ? [] : [filter];
     const h = setTimeout(async () => {
       const r = q.trim() && filter !== 'cmd' ? await api().search.query(q, types).catch(() => [] as SearchHit[]) : [];
       if (alive) { setHits(r); setSel(0); }
@@ -36,7 +36,7 @@ export function CommandPalette({ commands, onClose, openTask, openProject, openN
     onClose();
     if (r.kind === 'cmd') return r.c.run();
     const { type, id, title } = r.h;
-    if (type === 'task') openTask(id); else if (type === 'note') openNote(id); else if (type === 'project') openProject(id); else if (type === 'drawing' || type === 'board') openCanvas(type, id); else if (type === 'file') openFile(id);
+    if (type === 'task') openTask(id); else if (type === 'note') openNote(id); else if (type === 'project') openProject(id); else if (type === 'drawing' || type === 'board') openCanvas(type, id); else if (type === 'file') openFile(id); else if (type === 'promotion') openPromotion(id);
     else { setQ(title); }
   };
   return (

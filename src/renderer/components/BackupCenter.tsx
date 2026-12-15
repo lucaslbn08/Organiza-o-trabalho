@@ -6,7 +6,7 @@ import { useUi } from '../lib/ui';
 import { fmtSize } from './FilePreview';
 
 const PHASE: Record<string, string> = { preparando: 'Preparando', banco: 'Copiando o banco de dados', arquivos: 'Compactando arquivos', verificando: 'Verificando o backup', extraindo: 'Extraindo', migrando: 'Atualizando estrutura do banco', 'concluído': 'Concluído' };
-const LABEL: Record<string, string> = { tarefas: 'Tarefas', subtarefas: 'Subtarefas e itens de checklist', projetos: 'Projetos', etiquetas: 'Etiquetas', anotacoes: 'Anotações', versoes_de_notas: 'Versões de notas', desenhos: 'Desenhos', quadros: 'Quadros infinitos', imagens: 'Imagens', arquivos: 'Arquivos/anexos', lembretes: 'Lembretes', notas_flutuantes: 'Notas flutuantes', lixeira: 'Itens na lixeira' };
+const LABEL: Record<string, string> = { tarefas: 'Tarefas', subtarefas: 'Subtarefas e itens de checklist', projetos: 'Projetos', etiquetas: 'Etiquetas', anotacoes: 'Anotações', versoes_de_notas: 'Versões de notas', desenhos: 'Desenhos', quadros: 'Quadros infinitos', imagens: 'Imagens', arquivos: 'Arquivos/anexos', lembretes: 'Lembretes', notas_flutuantes: 'Notas flutuantes', promocoes: 'Promoções', lixeira: 'Itens na lixeira' };
 
 export function BackupCenter() {
   const ui = useUi();

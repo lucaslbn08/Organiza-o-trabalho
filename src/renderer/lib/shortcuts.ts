@@ -13,6 +13,7 @@ export const SHORTCUT_ACTIONS = [
   { id: 'goKanban', label: 'Ir para Kanban', def: 'Ctrl+3' },
   { id: 'goProjects', label: 'Ir para Projetos', def: 'Ctrl+4' },
   { id: 'goAgenda', label: 'Ir para Agenda', def: 'Ctrl+5' },
+  { id: 'goPromotions', label: 'Ir para Promoções ML', def: 'Ctrl+6' },
 ] as const;
 export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number]['id'];
 

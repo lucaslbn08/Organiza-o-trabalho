@@ -1,6 +1,7 @@
 import type { DB } from '../db/connection';
 import type { Reminder, NotificationCenter, FloatingNote, Task } from '../../shared/types';
 import type { TaskService } from './tasks';
+import type { PromotionService } from './promotions';
 
 const now = () => new Date().toISOString();
 const localDate = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
@@ -8,7 +9,7 @@ const REM_SQL = 'SELECT r.id, r.task_id, r.title, r.remind_at, r.fired_at, r.dis
 
 /** Agenda, lembretes e central de notificações. Sem cronômetros nem medição de tempo trabalhado. */
 export class PlanningService {
-  constructor(private db: DB, private ws: () => number, private tasks: TaskService) {}
+  constructor(private db: DB, private ws: () => number, private tasks: TaskService, private promotions?: PromotionService) {}
 
   listReminders(): Reminder[] {
     return this.db.prepare(`${REM_SQL} WHERE r.workspace_id = ? AND r.dismissed_at IS NULL AND (r.task_id IS NULL OR t.deleted_at IS NULL) ORDER BY r.remind_at`).all(this.ws()) as Reminder[];
@@ -61,14 +62,16 @@ export class PlanningService {
     const todayT = open.filter((t) => t.due_date === today);
     const upcoming = open.filter((t) => t.due_date! > today && t.due_date! <= in3);
     const reminders = this.listReminders().filter((r) => r.fired_at || Date.parse(r.remind_at) - nowDate.getTime() < 864e5);
-    return { overdue, today: todayT, upcoming, reminders, count: overdue.length + todayT.length + reminders.filter((r) => r.fired_at).length };
+    const promos = this.promotions ? this.promotions.expiring(today) : [];
+    return { overdue, today: todayT, upcoming, reminders, promotions: promos, count: overdue.length + todayT.length + reminders.filter((r) => r.fired_at).length + promos.length };
   }
 
-  agenda(from: string, to: string): { tasks: Task[]; reminders: Reminder[] } {
+  agenda(from: string, to: string): { tasks: Task[]; reminders: Reminder[]; promotions: import('../../shared/types').Promotion[] } {
     const tasks = this.tasks.list({ sort: 'due' }).filter((t) => t.due_date && t.due_date >= from && t.due_date <= to);
     const reminders = this.db.prepare(`${REM_SQL} WHERE r.workspace_id = ? AND r.remind_at >= ? AND r.remind_at < ? ORDER BY r.remind_at`)
       .all(this.ws(), new Date(from + 'T00:00:00').toISOString(), new Date(to + 'T23:59:59.999').toISOString()) as Reminder[];
-    return { tasks, reminders };
+    const promotions = this.promotions ? this.promotions.list({}).filter((p) => p.status !== 'cancelada' && p.end_date >= from && p.start_date <= to) : [];
+    return { tasks, reminders, promotions };
   }
 }
 

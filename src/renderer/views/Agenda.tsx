@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Bell, Plus, X } from 'lucide-react';
-import type { Task, Reminder } from '../../shared/types';
+import type { Task, Reminder, Promotion } from '../../shared/types';
 import { STATUS_LABEL } from '../../shared/types';
 import { api, useQuery } from '../lib/api';
 import { useUi } from '../lib/ui';
@@ -14,7 +14,7 @@ const startOfWeek = (d: Date) => addDays(new Date(d.getFullYear(), d.getMonth(),
 const localKey = (isoDT: string) => iso(new Date(isoDT));
 const hm = (isoDT: string) => new Date(isoDT).toTimeString().slice(0, 5);
 
-export function AgendaView({ onOpenTask }: { onOpenTask: (id: number) => void }) {
+export function AgendaView({ onOpenTask, openPromotion }: { onOpenTask: (id: number) => void; openPromotion: (id: number) => void }) {
   const ui = useUi();
   const [mode, setMode] = useState<Mode>(() => { try { return (localStorage.getItem('agendaMode') as Mode) || 'month'; } catch { return 'month'; } });
   const [ref, setRef] = useState(() => new Date());
@@ -30,8 +30,9 @@ export function AgendaView({ onOpenTask }: { onOpenTask: (id: number) => void })
   const from = iso(days[0]), to = iso(days[days.length - 1]);
   const { data } = useQuery(() => api().agenda.range(from, to), [from, to]);
   const byDay = useMemo(() => {
-    const m = new Map<string, { tasks: Task[]; reminders: Reminder[] }>();
-    const get = (k: string) => m.get(k) ?? m.set(k, { tasks: [], reminders: [] }).get(k)!;
+    const m = new Map<string, { tasks: Task[]; reminders: Reminder[]; promos: Promotion[] }>();
+    const get = (k: string) => m.get(k) ?? m.set(k, { tasks: [], reminders: [], promos: [] }).get(k)!;
+    data?.promotions?.forEach((p) => get(p.end_date).promos.push(p));
     data?.tasks.forEach((t) => get(t.due_date!).tasks.push(t));
     data?.reminders.forEach((r) => get(localKey(r.remind_at)).reminders.push(r));
     m.forEach((v) => v.tasks.sort((a, b) => (a.due_time ?? '99').localeCompare(b.due_time ?? '99')));
@@ -59,6 +60,11 @@ export function AgendaView({ onOpenTask }: { onOpenTask: (id: number) => void })
         { label: 'Remover prazo', onClick: () => ui.run(api().tasks.update(t.id, { due_date: null, due_time: null })) },
       ])}>
       <PriorityDot p={t.priority} />{t.due_time && <small>{t.due_time}</small>}<span className="ellipsis">{t.title}</span>
+    </div>
+  );
+  const promoChip = (p: Promotion) => (
+    <div key={'p' + p.id} className="agenda-item promo" title={`Fim da promoção ${p.name}`} onClick={(e) => { e.stopPropagation(); openPromotion(p.id); }}>
+      <span>🏷</span><span className="ellipsis">Fim: {p.name}</span>
     </div>
   );
   const remChip = (r: Reminder) => (
@@ -91,6 +97,8 @@ export function AgendaView({ onOpenTask }: { onOpenTask: (id: number) => void })
               <div className="day-h"><button className="link" onClick={() => { setRef(d); setModeP('day'); }}>{d.getDate()}</button>
                 <button className="icon ghost add" title="Nova tarefa neste dia" onClick={() => quickTask(k)}><Plus size={12} /></button></div>
               {items?.reminders.map(remChip)}
+              {items?.promos.slice(0, mode === 'month' ? 2 : 50).map(promoChip)}
+              {mode === 'month' && (items?.promos.length ?? 0) > 2 && <button className="link more" onClick={() => openPromotion(items!.promos[0].id)}>+{items!.promos.length - 2} promoções</button>}
               {items?.tasks.slice(0, mode === 'month' ? 4 : 50).map(taskChip)}
               {mode === 'month' && (items?.tasks.length ?? 0) > 4 && <button className="link more" onClick={() => { setRef(d); setModeP('day'); }}>+{items!.tasks.length - 4} mais</button>}
             </div>
@@ -102,6 +110,7 @@ export function AgendaView({ onOpenTask }: { onOpenTask: (id: number) => void })
         const timed = items?.tasks.filter((t) => t.due_time) ?? []; const untimed = items?.tasks.filter((t) => !t.due_time) ?? [];
         return (
           <div className="agenda-day" onDragOver={(e) => e.preventDefault()} onDrop={() => dropOn(k)}>
+            {(items?.promos.length ?? 0) > 0 && <section className="card"><h4>Promoções que terminam</h4>{items!.promos.map(promoChip)}</section>}
             <section className="card"><h4>Lembretes</h4>{items?.reminders.length ? items.reminders.map(remChip) : <p className="muted">Nenhum lembrete.</p>}</section>
             <section className="card"><h4>Com horário</h4>{timed.length ? timed.map(taskChip) : <p className="muted">Nenhuma tarefa com horário.</p>}</section>
             <section className="card"><h4>Sem horário</h4>{untimed.length ? untimed.map(taskChip) : <p className="muted">Nenhuma tarefa.</p>}

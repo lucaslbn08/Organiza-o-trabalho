@@ -58,6 +58,8 @@ const dir = tmp();
 {
   const { app, win, issues } = await launch(dir);
   check('Janela principal abre com título', (await win.title()) === 'Workspace');
+  await win.locator('.sidebar .nav', { hasText: 'Promoções ML' }).click(); await win.waitForSelector('.promo-card');
+  check('Promoções ML: 26 promoções do Mercado Livre já cadastradas', (await win.locator('.promo-card').count()) === 26);
   check('Interface servida pelo protocolo seguro app://', win.url().startsWith('app://workspace/'));
   await win.locator('.content').click({ position: { x: 500, y: 500 } });
   for (let i = 1; i <= 10; i++) {

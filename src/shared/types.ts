@@ -58,11 +58,11 @@ export interface KanbanColumn { id: number; workspace_id: number; status: TaskSt
 export interface HistoryEntry {
   id: number; entity_type: string; entity_id: number; action: string; details: string; created_at: string;
 }
-export interface TrashItem { entity_type: 'task' | 'project' | 'note' | 'canvas' | 'attachment'; id: number; title: string; deleted_at: string }
+export interface TrashItem { entity_type: 'task' | 'project' | 'note' | 'canvas' | 'attachment' | 'promotion'; id: number; title: string; deleted_at: string }
 
 export interface DashboardStats {
   total: number; pending: number; in_progress: number; paused: number; done: number; cancelled: number;
-  priority: Task[]; dueSoon: Task[]; overdue: Task[]; recentProjects: Project[]; recentNotes: NoteSummary[]; recentDrawings: CanvasSummary[]; recentBoards: CanvasSummary[];
+  priority: Task[]; dueSoon: Task[]; overdue: Task[]; recentProjects: Project[]; recentNotes: NoteSummary[]; recentDrawings: CanvasSummary[]; recentBoards: CanvasSummary[]; promotionsExpiring: Promotion[];
 }
 
 export interface Settings {
@@ -74,7 +74,7 @@ export interface Settings {
   openCanvas: { drawing: number | null; board: number | null }; wheelZoom: boolean;
   notificationsEnabled: boolean; systemNotifications: boolean; dueReminderTime: string | null;
   tabs: AppTab[]; activeTab: string; split: { tabId: string; dir: 'vertical' | 'horizontal' } | null;
-  shortcuts: Record<string, string>;
+  shortcuts: Record<string, string>; promoAlertDays: number;
 }
 export interface AppTab { id: string; view: string; arg?: number }
 
@@ -97,7 +97,7 @@ export interface NotePatch {
   title?: string; content_json?: string; folder_id?: number | null; project_id?: number | null; category_id?: number | null;
   pinned?: boolean; favorite?: boolean; tags?: string[];
 }
-export type SearchType = 'task' | 'note' | 'project' | 'tag' | 'drawing' | 'board' | 'file';
+export type SearchType = 'task' | 'note' | 'project' | 'tag' | 'drawing' | 'board' | 'file' | 'promotion';
 export interface SearchHit { type: SearchType; id: number; title: string; snippet: string; extra?: string }
 
 export type CanvasKind = 'drawing' | 'board';
@@ -120,13 +120,29 @@ export interface Attachment {
 export interface AttachmentDetail extends Attachment { links: { type: AttachmentTarget; id: number; title: string }[]; absolute_path: string }
 export interface ImportResult { imported: Attachment[]; errors: { name: string; message: string }[] }
 export interface Reminder { id: number; task_id: number | null; title: string; remind_at: string; fired_at: string | null; dismissed_at: string | null; task_title: string | null }
-export interface NotificationCenter { overdue: Task[]; today: Task[]; upcoming: Task[]; reminders: Reminder[]; count: number }
+export interface NotificationCenter { overdue: Task[]; today: Task[]; upcoming: Task[]; reminders: Reminder[]; promotions: Promotion[]; count: number }
 export interface FloatingNote {
   id: number; task_id: number | null; task_title: string | null; content: string; color: string; x: number | null; y: number | null;
   width: number; height: number; always_on_top: 0 | 1; minimized: 0 | 1; is_open: 0 | 1; updated_at: string;
 }
 export interface CaptureSource { id: string; name: string; kind: 'screen' | 'window'; thumbnail: string }
 export type CaptureTarget = { type: 'clipboard' } | { type: 'new-note' } | { type: 'note' | 'task' | 'drawing' | 'board'; id: number };
+
+export type PromotionStatus = 'planejada' | 'ativa' | 'vencendo' | 'encerrada' | 'cancelada';
+export const PROMO_STATUS_LABEL: Record<PromotionStatus, string> = { planejada: 'Planejada', ativa: 'Ativa', vencendo: 'Vencendo', encerrada: 'Encerrada', cancelada: 'Cancelada' };
+export type PromotionKind = 'desconto' | 'preco' | 'frete' | 'cupom' | 'outro';
+export const PROMO_KIND_LABEL: Record<PromotionKind, string> = { desconto: 'Desconto', preco: 'Preço promocional', frete: 'Frete grátis', cupom: 'Cupom', outro: 'Outro' };
+export interface Promotion {
+  id: number; project_id: number | null; name: string; origin: 'seller' | 'ml'; kind: PromotionKind; discount: number | null; discount_unit: 'pct' | 'brl';
+  start_date: string; end_date: string; cancelled: 0 | 1; items: string; url: string; notes: string; renewed_from: number | null; renewed_by: number | null;
+  status: PromotionStatus; days_left: number; created_at: string; updated_at: string;
+}
+export interface PromotionInput {
+  name: string; origin?: 'seller' | 'ml'; kind?: PromotionKind; discount?: number | null; discount_unit?: 'pct' | 'brl';
+  start_date: string; end_date: string; items?: string; url?: string; notes?: string; project_id?: number | null; cancelled?: boolean;
+}
+export interface PromotionQuery { search?: string; origin?: 'seller' | 'ml'; statuses?: PromotionStatus[]; project_id?: number }
+export interface PromotionStats { total: number; ativa: number; vencendo: number; encerrada: number; planejada: number; cancelada: number; seller: number; ml: number }
 
 export interface BackupVerifyReport {
   ok: boolean; errors: string[]; warnings: string[]; compatible: boolean; needsMigration: boolean; counts: Record<string, number>; totalSize: number;
@@ -215,7 +231,13 @@ export interface WorkspaceApi {
     remove(id: number): Promise<void>; dismiss(id: number): Promise<void>; snooze(id: number, minutes: number): Promise<void>;
     center(): Promise<NotificationCenter>;
   };
-  agenda: { range(from: string, to: string): Promise<{ tasks: Task[]; reminders: Reminder[] }> };
+  agenda: { range(from: string, to: string): Promise<{ tasks: Task[]; reminders: Reminder[]; promotions: Promotion[] }> };
+  promotions: {
+    list(q?: PromotionQuery): Promise<Promotion[]>; stats(): Promise<PromotionStats>; get(id: number): Promise<Promotion>;
+    create(input: PromotionInput): Promise<Promotion>; update(id: number, patch: Partial<PromotionInput>): Promise<Promotion>;
+    duplicate(id: number): Promise<Promotion>; renew(id: number, input?: { start_date?: string; end_date?: string }): Promise<Promotion>;
+    remove(id: number): Promise<void>; importText(text: string, origin: 'seller' | 'ml'): Promise<{ created: number; skipped: string[]; errors: string[] }>;
+  };
   floating: {
     list(): Promise<FloatingNote[]>; get(id: number): Promise<FloatingNote>;
     create(input?: { content?: string; task_id?: number | null; color?: string }): Promise<FloatingNote>;

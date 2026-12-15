@@ -284,6 +284,64 @@ CREATE TABLE backup_log (
 );
 `,
   },
+  {
+    version: 6,
+    name: 'promoções do Mercado Livre (controle manual) + promoções existentes',
+    up: `
+CREATE TABLE promotions (
+  id INTEGER PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  origin TEXT NOT NULL DEFAULT 'seller' CHECK (origin IN ('seller','ml')),
+  kind TEXT NOT NULL DEFAULT 'desconto' CHECK (kind IN ('desconto','preco','frete','cupom','outro')),
+  discount REAL CHECK (discount IS NULL OR discount >= 0),
+  discount_unit TEXT NOT NULL DEFAULT 'pct' CHECK (discount_unit IN ('pct','brl')),
+  start_date TEXT NOT NULL CHECK (start_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  end_date TEXT NOT NULL CHECK (end_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  cancelled INTEGER NOT NULL DEFAULT 0 CHECK (cancelled IN (0,1)),
+  items TEXT NOT NULL DEFAULT '',
+  url TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  renewed_from INTEGER REFERENCES promotions(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  deleted_at TEXT,
+  CHECK (end_date >= start_date)
+);
+CREATE UNIQUE INDEX idx_promotions_unique ON promotions(workspace_id, name, start_date) WHERE deleted_at IS NULL;
+CREATE INDEX idx_promotions_end ON promotions(workspace_id, deleted_at, end_date);
+
+-- promoções já existentes no Mercado Livre (lançadas a partir da Central de promoções)
+INSERT OR IGNORE INTO promotions (workspace_id, name, start_date, end_date) VALUES
+  (1, 'MNBXRER-01-6-XXMTS_SFA-03', '2026-11-16', '2026-12-16'),
+  (1, 'SFH-10', '2026-11-16', '2026-12-16'),
+  (1, 'MNBXRER-47-XXMTS_SFA-03', '2026-11-17', '2026-12-17'),
+  (1, 'MNBXRER-32-XXMTS_SFA-03', '2026-11-17', '2026-12-17'),
+  (1, 'SNOW POP TODOS', '2026-11-17', '2026-12-17'),
+  (1, 'SFH1GE-17', '2026-11-17', '2026-12-17'),
+  (1, 'SFH1GE-03', '2026-11-18', '2026-12-18'),
+  (1, 'SFH1GE-14_26', '2026-11-18', '2026-12-18'),
+  (1, 'SFH1GE-10', '2026-11-19', '2026-12-19'),
+  (1, 'SFH1GE-06_24', '2026-11-19', '2026-12-19'),
+  (1, 'PisM20-X-MNBRE-GATM20-TEX', '2026-11-23', '2026-12-23'),
+  (1, 'AC37-Aplicador Detergente', '2026-11-23', '2026-12-23'),
+  (1, 'X-MNBRER', '2026-11-24', '2026-12-24'),
+  (1, 'Mix - Snow Alumínio', '2026-11-25', '2026-12-25'),
+  (1, 'Mix - Snow Alumínio 2', '2026-11-25', '2026-12-25'),
+  (1, 'SNOW LATAO - TODOS ADPT', '2026-11-26', '2026-12-26'),
+  (1, 'SNOW TRAD - 1GFE - TODOS', '2026-11-26', '2026-12-26'),
+  (1, 'MNL-12-06-ORIGINAL', '2026-12-01', '2026-12-31'),
+  (1, 'Luvas', '2026-12-05', '2027-01-04'),
+  (1, 'GAT HDS ORIGINAL', '2026-12-07', '2027-01-06'),
+  (1, 'MANGUEIRAS 03 MTS NYLON', '2026-12-10', '2027-01-09'),
+  (1, 'MANGUEIRAS 04 MTS NYLON', '2026-12-10', '2027-01-09'),
+  (1, 'MANGUEIRAS 05 MTS NYLON', '2026-12-10', '2027-01-09'),
+  (1, 'MNL-08-10-11-12-13-14-15M', '2026-12-10', '2027-01-09'),
+  (1, 'SFH-17', '2026-12-11', '2027-01-10'),
+  (1, 'hobby03-08-14-26-15-16-06', '2026-12-12', '2027-01-11');
+`,
+  },
 ];
 
 export const LATEST_DB_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

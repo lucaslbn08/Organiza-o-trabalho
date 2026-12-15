@@ -4,7 +4,7 @@ Programa de produtividade e organização pessoal para **Windows 10 e 11**: tare
 desenhos, quadros infinitos, agenda, arquivos, capturas de tela, notas flutuantes e backup completo.
 Funciona **totalmente offline**, sem cadastro, login ou servidor. Interface em português do Brasil.
 
-> **Status: versão 1.0.0 — Etapas 1 a 5 concluídas.** Veja o que foi verificado e as limitações conhecidas no fim deste arquivo.
+> **Status: versão 1.1.0 — Etapas 1 a 5 concluídas.** Veja o que foi verificado e as limitações conhecidas no fim deste arquivo.
 
 ## Funcionalidades
 
@@ -16,6 +16,7 @@ Funciona **totalmente offline**, sem cadastro, login ou servidor. Interface em p
 | **Anotações** | editor rico (títulos, listas, checklists, cores, destaque, links, tabelas, imagens/capturas coladas, código, separadores), pastas e subpastas, etiquetas, fixar, favoritas, várias abertas e lado a lado, salvamento automático, **histórico de versões**, pesquisa de texto completo |
 | **Desenhos** | lápis/pincel, borracha, linhas, setas, formas, texto, seleção, cores, espessura, zoom, grade, alinhamento, duplicação, imagens; **objetos editáveis**; exportação PNG/PDF; versões |
 | **Quadro infinito** | notas adesivas, caixas de texto, **cartões de tarefa interativos sincronizados**, cartões de anotação, checklists clicáveis, imagens, **PDFs como referência**, links para arquivos/quadros, conectores, agrupamentos, bloqueio, zoom pela roda; câmera e zoom restaurados; exportação ajustada ao conteúdo |
+| **Promoções ML** | controle **manual** das promoções da Central de promoções do Mercado Livre (sem integração): nome, período, desconto, anúncios/SKUs, link, criadas por você ou pelo ML; situação automática (planejada, ativa, vencendo, encerrada, cancelada); renovar com um clique; importar lista colada do Excel ou da própria Central; avisos antes de vencer, fins na Agenda, painel no Início e no sino |
 | **Agenda** | dia, semana e mês; arrastar tarefa para outro dia; lembretes; notificações do Windows; central de notificações |
 | **Arquivos** | **copiar para a biblioteca interna** (entra no backup) ou **vincular o original**; arrastar do Windows; visualização de imagens, PDFs e texto; abrir no app padrão; pastas; detecção de ausentes; executáveis nunca são abertos |
 | **Captura de tela** | região, janela ou tela inteira → nota, tarefa, desenho, quadro ou área de transferência |
@@ -27,7 +28,7 @@ Funciona **totalmente offline**, sem cadastro, login ou servidor. Interface em p
 
 Atalhos padrão (todos personalizáveis em Configurações → Interface): `Ctrl+K` pesquisa · `Ctrl+N` tarefa ·
 `Ctrl+Shift+N` anotação · `Ctrl+Shift+F` nota flutuante · `Ctrl+Shift+S` captura · `Ctrl+T`/`Ctrl+W` abas ·
-`Ctrl+Tab` próxima aba · `Ctrl+B` barra lateral · `Ctrl+1…5` navegação.
+`Ctrl+Tab` próxima aba · `Ctrl+B` barra lateral · `Ctrl+1…6` navegação.
 
 ## Instalar (usuário)
 

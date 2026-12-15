@@ -9,7 +9,7 @@ import { SHORTCUT_ACTIONS, comboFromEvent, comboFor } from '../lib/shortcuts';
 
 const CATS = [['appearance', 'Aparência'], ['interface', 'Interface'], ['data', 'Dados e backup'], ['notifications', 'Notificações'], ['app', 'Aplicativo']] as const;
 const ACCENTS = ['#6366f1', '#3b82f6', '#06b6d4', '#22c55e', '#f59e0b', '#ef4444', '#ec4899', '#a855f7'];
-const PANELS: Record<string, string> = { stats: 'Resumo das tarefas', priority: 'Prioritárias', dueSoon: 'Prazos', notes: 'Anotações recentes', drawings: 'Últimos desenhos', boards: 'Quadros infinitos', projects: 'Projetos recentes', shortcuts: 'Atalhos' };
+const PANELS: Record<string, string> = { stats: 'Resumo das tarefas', priority: 'Prioritárias', dueSoon: 'Prazos', notes: 'Anotações recentes', drawings: 'Últimos desenhos', boards: 'Quadros infinitos', promotions: 'Promoções vencendo', projects: 'Projetos recentes', shortcuts: 'Atalhos' };
 
 export function SettingsView({ settings }: { settings: Settings }) {
   const ui = useUi();
@@ -95,6 +95,7 @@ export function SettingsView({ settings }: { settings: Settings }) {
             <label className="row"><input type="checkbox" disabled={!settings.notificationsEnabled} checked={settings.systemNotifications} onChange={(e) => set({ systemNotifications: e.target.checked })} /> Mostrar também nas notificações do Windows</label>
             <label className="row"><input type="checkbox" disabled={!settings.notificationsEnabled} checked={settings.dueReminderTime !== null} onChange={(e) => set({ dueReminderTime: e.target.checked ? '09:00' : null })} /> Avisar no dia do prazo às
               <input type="time" disabled={!settings.notificationsEnabled || settings.dueReminderTime === null} value={settings.dueReminderTime ?? '09:00'} onChange={(e) => e.target.value && set({ dueReminderTime: e.target.value })} /></label>
+            <label className="row">Avisar sobre promoções do Mercado Livre <input type="number" min={0} max={60} style={{ width: 70 }} value={settings.promoAlertDays} onChange={(e) => e.target.value !== '' && set({ promoAlertDays: Math.max(0, Math.min(60, Number(e.target.value))) })} /> dia(s) antes de terminar</label>
             <small className="muted">Tarefas com horário avisam nesse horário. Lembretes específicos são criados em cada tarefa ou na agenda. As notificações do Windows dependem da permissão do sistema (Configurações → Sistema → Notificações).</small>
           </section>}
 

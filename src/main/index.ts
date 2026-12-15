@@ -155,6 +155,10 @@ function startScheduler(ipc: ReturnType<typeof registerIpc>): void {
         send('Lembrete', r.title + (r.task_title && r.task_title !== r.title ? ` — ${r.task_title}` : ''), r.task_id ? { view: 'task', id: r.task_id } : { view: 'agenda' });
       }
       for (const t of ipc.planning.takeDueTasks(s.dueReminderTime)) send('Prazo hoje', t.title + (t.due_time ? ` às ${t.due_time}` : ''), { view: 'task', id: t.id });
+      const promos = ipc.promotions.takeExpiring();
+      const when = (d: number) => (d === 0 ? 'termina hoje' : d === 1 ? 'termina amanhã' : `termina em ${d} dias`);
+      if (promos.length >= 3) send(`${promos.length} promoções vencendo`, promos.slice(0, 4).map((p) => p.name).join(', ') + (promos.length > 4 ? ` e mais ${promos.length - 4}` : ''), { view: 'promotions' });
+      else for (const p of promos) send('Promoção vencendo', `${p.name} — ${when(p.days_left)} (${p.end_date.split('-').reverse().join('/')})`, { view: 'promotions', id: p.id });
     } catch (e) { log('error', 'Falha no agendador de lembretes', e); }
   };
   setTimeout(tick, 5000);

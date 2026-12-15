@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Home, ListTodo, Columns3, StickyNote, PenTool, Infinity as InfIcon, CalendarDays, FolderKanban, Paperclip,
-  History, Trash2, Settings as Gear, PanelLeftClose, PanelLeftOpen, Search, Plus, X, Camera, Bell, NotebookPen, Columns2, Rows2,
+  History, Trash2, Settings as Gear, BadgePercent, PanelLeftClose, PanelLeftOpen, Search, Plus, X, Camera, Bell, NotebookPen, Columns2, Rows2,
 } from 'lucide-react';
 import type { AppTab, Reminder, Settings } from '../shared/types';
 import { api, useQuery, flushAll } from './lib/api';
@@ -24,6 +24,7 @@ import { FilePreview } from './components/FilePreview';
 const CanvasesView = lazy(() => import('./views/Canvases').then((m) => ({ default: m.CanvasesView })));
 const NotesView = lazy(() => import('./views/Notes').then((m) => ({ default: m.NotesView })));
 const AgendaView = lazy(() => import('./views/Agenda').then((m) => ({ default: m.AgendaView })));
+const PromotionsView = lazy(() => import('./views/Promotions').then((m) => ({ default: m.PromotionsView })));
 const FilesView = lazy(() => import('./views/Files').then((m) => ({ default: m.FilesView })));
 
 export const NAV = [
@@ -34,6 +35,7 @@ export const NAV = [
   { id: 'drawings', label: 'Desenhos e esboços', icon: PenTool },
   { id: 'boards', label: 'Quadro infinito', icon: InfIcon },
   { id: 'agenda', label: 'Agenda', icon: CalendarDays },
+  { id: 'promotions', label: 'Promoções ML', icon: BadgePercent },
   { id: 'projects', label: 'Projetos', icon: FolderKanban },
   { id: 'files', label: 'Arquivos', icon: Paperclip },
   { id: 'history', label: 'Histórico', icon: History },
@@ -138,7 +140,7 @@ export function App() {
   useEffect(() => api().onEvent((e) => {
     if (e.type === 'reminder') setFired((f) => [...f.filter((x) => x.id !== e.reminder.id), e.reminder]);
     else if (e.type === 'notice') ui.toast(`${e.title}: ${e.body}`);
-    else if (e.type === 'navigate') { if (e.view === 'task' && e.id) setOpenTask(e.id); else go(e.view); }
+    else if (e.type === 'navigate') { if (e.view === 'task' && e.id) setOpenTask(e.id); else go(e.view, e.view === 'promotions' ? e.id : undefined); }
   }), [ui, go]);
 
   useEffect(() => {
@@ -158,7 +160,7 @@ export function App() {
         palette: () => setPalette(true), quickTask: () => setQuick(true), newNote: () => void newNote(), newFloating: () => void newFloating(),
         capture: () => setCapture(true), newTab: () => openInNewTab('home'), closeTab: () => closeTab(active),
         sidebar: () => settings && set({ sidebarCollapsed: !settings.sidebarCollapsed }),
-        goHome: () => go('home'), goTasks: () => go('tasks'), goKanban: () => go('kanban'), goProjects: () => go('projects'), goAgenda: () => go('agenda'),
+        goHome: () => go('home'), goTasks: () => go('tasks'), goKanban: () => go('kanban'), goProjects: () => go('projects'), goAgenda: () => go('agenda'), goPromotions: () => go('promotions'),
       };
       run[action]();
     };
@@ -207,7 +209,7 @@ export function App() {
 
   const renderView = (t: AppTab) => {
     switch (t.view) {
-      case 'home': return <HomeView settings={settings} onOpen={setOpenTask} onQuickAdd={() => setQuick(true)} go={go} openNote={openNote} newNote={() => newNote()} openCanvas={openCanvas} />;
+      case 'home': return <HomeView openPromotion={(id) => go('promotions', id)} settings={settings} onOpen={setOpenTask} onQuickAdd={() => setQuick(true)} go={go} openNote={openNote} newNote={() => newNote()} openCanvas={openCanvas} />;
       case 'drawings': case 'boards': {
         const kind = t.view === 'drawings' ? 'drawing' : 'board';
         return <CanvasesView kind={kind} settings={settings} openId={settings.openCanvas[kind]} setOpen={(id) => openCanvas(kind, id)}
@@ -216,11 +218,12 @@ export function App() {
       case 'notes': return <NotesView settings={settings} openNote={openNote} closeNote={closeNote} onOpenTask={setOpenTask} openCanvas={openCanvas} newCanvas={(k, nid) => newCanvas(k, { note_id: nid })} onOpenFile={setPreview} />;
       case 'tasks': return <TasksView settings={settings} onOpen={setOpenTask} onQuickAdd={() => setQuick(true)} />;
       case 'kanban': return <KanbanView onOpen={setOpenTask} />;
-      case 'agenda': return <AgendaView onOpenTask={setOpenTask} />;
+      case 'agenda': return <AgendaView onOpenTask={setOpenTask} openPromotion={(id) => go('promotions', id)} />;
       case 'files': return <FilesView onPreview={setPreview} />;
+      case 'promotions': return <PromotionsView focusId={t.arg} />;
       case 'projects': return <ProjectsView go={go} />;
       case 'project': return <ProjectDetailView id={t.arg!} settings={settings} go={go} onOpen={setOpenTask} onQuickAdd={() => setQuick(true)} openNote={openNote} newNote={(pid) => newNote({ project_id: pid })} openCanvas={openCanvas} newCanvas={(k, extra) => newCanvas(k, extra)} onOpenFile={setPreview} />;
-      case 'history': return <HistoryView onOpen={setOpenTask} openNote={openNote} openCanvas={openCanvas} />;
+      case 'history': return <HistoryView openPromotion={(id) => go('promotions', id)} onOpen={setOpenTask} openNote={openNote} openCanvas={openCanvas} />;
       case 'trash': return <TrashView />;
       case 'settings': return <SettingsView settings={settings} />;
       default: return null;
@@ -263,7 +266,7 @@ export function App() {
             <button className={`icon bell ${center?.count ? 'has' : ''}`} title="Central de notificações" onClick={() => setPopover(popover === 'bell' ? 'none' : 'bell')}>
               <Bell size={18} />{!!center?.count && <span className="badge">{center.count > 99 ? '99+' : center.count}</span>}
             </button>
-            {popover === 'bell' && center && <NotificationCenterPanel center={center} onClose={() => setPopover('none')} onOpenTask={(id) => { setOpenTask(id); setPopover('none'); }} goAgenda={() => { go('agenda'); setPopover('none'); }} />}
+            {popover === 'bell' && center && <NotificationCenterPanel center={center} onClose={() => setPopover('none')} onOpenTask={(id) => { setOpenTask(id); setPopover('none'); }} goAgenda={() => { go('agenda'); setPopover('none'); }} goPromotions={() => { go('promotions'); setPopover('none'); }} />}
           </div>
           <button className="btn primary" onClick={() => setQuick(true)} title="Adição rápida (Ctrl+N)"><Plus size={16} /> Adicionar</button>
         </header>
@@ -322,7 +325,7 @@ export function App() {
         </div>
       )}
       {quick && <QuickAdd onClose={() => setQuick(false)} onCreated={(id) => activeTab.view !== 'home' && setOpenTask(id)} />}
-      {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} openTask={setOpenTask} openProject={(id) => go('project', id)} openNote={openNote} openCanvas={openCanvas} openFile={setPreview} />}
+      {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} openTask={setOpenTask} openProject={(id) => go('project', id)} openNote={openNote} openCanvas={openCanvas} openFile={setPreview} openPromotion={(id) => go('promotions', id)} />}
       {capture && <CaptureDialog onClose={() => setCapture(false)} onDone={(msg) => { if (msg.startsWith('note:')) openNote(Number(msg.slice(5))); else ui.toast(msg); }} />}
       {preview && <FilePreview id={preview} onClose={() => setPreview(null)} />}
     </div>

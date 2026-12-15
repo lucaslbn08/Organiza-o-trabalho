@@ -47,6 +47,7 @@ const COUNT_SQL: Record<string, string> = {
   arquivos: 'SELECT COUNT(*) n FROM attachments WHERE deleted_at IS NULL',
   lembretes: 'SELECT COUNT(*) n FROM reminders',
   notas_flutuantes: 'SELECT COUNT(*) n FROM floating_notes WHERE deleted_at IS NULL',
+  promocoes: 'SELECT COUNT(*) n FROM promotions WHERE deleted_at IS NULL',
   lixeira: `SELECT (SELECT COUNT(*) FROM tasks WHERE deleted_at IS NOT NULL) + (SELECT COUNT(*) FROM notes WHERE deleted_at IS NOT NULL) n`,
 };
 export function countData(db: DB | Database.Database): Record<string, number> {

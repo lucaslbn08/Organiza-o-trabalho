@@ -6,6 +6,7 @@ import path from 'node:path';
 import { CanvasService } from './services/canvases';
 import { AttachmentService, isExecutable } from './services/attachments';
 import { PlanningService, FloatingService } from './services/planning';
+import { PromotionService } from './services/promotions';
 import { appendImageToNote, insertImageIntoCanvas, pngSize } from './services/capture';
 import { StickyManager, CaptureManager, isTrustedUrl } from './windows';
 import { z } from 'zod';
@@ -50,9 +51,9 @@ const settingsPatch = z.object({
   notificationsEnabled: z.boolean(), systemNotifications: z.boolean(), dueReminderTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
   tabs: z.array(z.object({ id: z.string().max(40), view: z.string().max(40), arg: z.number().int().positive().optional() })).min(1).max(20),
   activeTab: z.string().max(40), split: z.object({ tabId: z.string().max(40), dir: z.enum(['vertical', 'horizontal']) }).nullable(),
-  shortcuts: z.record(z.string().max(40), z.string().max(40)),
+  shortcuts: z.record(z.string().max(40), z.string().max(40)), promoAlertDays: z.number().int().min(0).max(60),
 }).partial();
-const trashType = z.enum(['task', 'project', 'note', 'canvas', 'attachment']);
+const trashType = z.enum(['task', 'project', 'note', 'canvas', 'attachment', 'promotion']);
 const sceneJson = z.string().max(200_000_000);
 const kind = z.enum(['drawing', 'board']);
 const linkType = z.enum(['task', 'note']);
@@ -67,18 +68,19 @@ const notePatch = z.object({
 
 export interface IpcContext { backupsDir: string; tmpDir: string; dbFile: string; beforeRelaunch: () => void; filesDir: string; mainWindow: () => BrowserWindow | null; media: MediaService; db: DB; dataDir: string; version: string; ws: () => number; setWs: (n: number) => void }
 
-export function registerIpc(ctx: IpcContext): { planning: PlanningService; sticky: StickyManager; settings: SettingsService } {
+export function registerIpc(ctx: IpcContext): { planning: PlanningService; sticky: StickyManager; settings: SettingsService; promotions: PromotionService } {
   const tasks = new TaskService(ctx.db, ctx.ws);
   const org = new OrgService(ctx.db, ctx.ws);
   const settings = new SettingsService(ctx.db);
   const notes = new NoteService(ctx.db, ctx.ws);
   const canvases = new CanvasService(ctx.db, ctx.ws);
   const attachments = new AttachmentService(ctx.db, ctx.ws, ctx.filesDir);
-  const planning = new PlanningService(ctx.db, ctx.ws, tasks);
+  const promotions = new PromotionService(ctx.db, ctx.ws, () => settings.get().promoAlertDays ?? 3);
+  const planning = new PlanningService(ctx.db, ctx.ws, tasks, promotions);
   const floating = new FloatingService(ctx.db, ctx.ws);
   const sticky = new StickyManager(floating);
   const capture = new CaptureManager(ctx.mainWindow);
-  const svc = { tasks, notes, canvases, attachments };
+  const svc = { tasks, notes, canvases, attachments, promotions };
 
   const notify = (scope: string) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('data:changed', scope));
 
@@ -189,7 +191,7 @@ export function registerIpc(ctx: IpcContext): { planning: PlanningService; stick
   handle('notes:moveFolder', [id, id.nullable()], (i, p) => notes.moveFolder(i, p), 'folders');
   handle('notes:removeFolder', [id], (i) => notes.removeFolder(i), 'folders');
   handle('media:save', [z.instanceof(Uint8Array), z.string().max(40)], (b, m) => ctx.media.save(b, m));
-  handle('search:query', [z.string().max(200), z.array(z.enum(['task', 'note', 'project', 'tag', 'drawing', 'board', 'file'])).optional()], (q, t) => searchAll(ctx.db, ctx.ws(), q, t));
+  handle('search:query', [z.string().max(200), z.array(z.enum(['task', 'note', 'project', 'tag', 'drawing', 'board', 'file', 'promotion'])).optional()], (q, t) => searchAll(ctx.db, ctx.ws(), q, t));
   handle('media:get', [z.string().regex(/^[0-9a-f]{64}$/)], (h) => { const m = ctx.media.get(h); return m ? { mime: m.mime, bytes: new Uint8Array(m.data) } : null; });
 
   const canvasQuery = z.object({ search: z.string().max(200).optional(), project_id: id.optional(), task_id: id.optional(), note_id: id.optional() });
@@ -268,6 +270,24 @@ export function registerIpc(ctx: IpcContext): { planning: PlanningService; stick
   handle('reminders:snooze', [id, z.number().int().min(1).max(60 * 24 * 7)], (i, m) => planning.snooze(i, m), 'reminders');
   handle('reminders:center', [], () => planning.center());
   handle('agenda:range', [z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)], (f, t) => planning.agenda(f, t));
+
+  // ---------- promoções (controle manual; sem integração com o Mercado Livre) ----------
+  const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+  const promoInput = z.object({
+    name: z.string().trim().min(1).max(300), origin: z.enum(['seller', 'ml']).optional(), kind: z.enum(['desconto', 'preco', 'frete', 'cupom', 'outro']).optional(),
+    discount: z.number().min(0).max(1_000_000).nullable().optional(), discount_unit: z.enum(['pct', 'brl']).optional(),
+    start_date: isoDate, end_date: isoDate, items: z.string().max(100000).optional(), url: z.string().max(2000).optional(),
+    notes: z.string().max(100000).optional(), project_id: id.nullable().optional(), cancelled: z.boolean().optional(),
+  });
+  handle('promotions:list', [z.object({ search: z.string().max(200).optional(), origin: z.enum(['seller', 'ml']).optional(), statuses: z.array(z.enum(['planejada', 'ativa', 'vencendo', 'encerrada', 'cancelada'])).optional(), project_id: id.optional() }).optional()], (q) => promotions.list(q ?? {}));
+  handle('promotions:stats', [], () => promotions.stats());
+  handle('promotions:get', [id], (i) => promotions.get(i));
+  handle('promotions:create', [promoInput], (i) => promotions.create(i), 'promotions');
+  handle('promotions:update', [id, promoInput.partial()], (i, p) => promotions.update(i, p), 'promotions');
+  handle('promotions:duplicate', [id], (i) => promotions.duplicate(i), 'promotions');
+  handle('promotions:renew', [id, z.object({ start_date: isoDate.optional(), end_date: isoDate.optional() }).optional()], (i, d) => promotions.renew(i, d ?? {}), 'promotions');
+  handle('promotions:remove', [id], (i) => promotions.remove(i), 'promotions');
+  handle('promotions:importText', [z.string().max(2_000_000), z.enum(['seller', 'ml'])], (t, o) => promotions.importText(t, o), 'promotions');
 
   // ---------- notas flutuantes ----------
   handle('floating:list', [], () => floating.list());
@@ -355,7 +375,7 @@ export function registerIpc(ctx: IpcContext): { planning: PlanningService; stick
   handle('backup:openFolder', [], async () => { fs.mkdirSync(ctx.backupsDir, { recursive: true }); await shell.openPath(ctx.backupsDir); });
 
   handle('db:checkIntegrity', [], () => checkIntegrity(ctx.db));
-  return { planning, sticky, settings };
+  return { planning, sticky, settings, promotions };
 
   // links externos de tarefas: somente http(s)/mailto, abertos no navegador padrão
   handle('shell:openExternal', [z.string().url()], (u) => {

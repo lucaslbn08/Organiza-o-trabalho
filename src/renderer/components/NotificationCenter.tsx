@@ -3,13 +3,13 @@ import type { NotificationCenter, Task } from '../../shared/types';
 import { api, fmtDate, fmtDateTime } from '../lib/api';
 import { useUi } from '../lib/ui';
 
-export function NotificationCenterPanel({ center, onClose, onOpenTask, goAgenda }: { center: NotificationCenter; onClose: () => void; onOpenTask: (id: number) => void; goAgenda: () => void }) {
+export function NotificationCenterPanel({ center, onClose, onOpenTask, goAgenda, goPromotions }: { center: NotificationCenter; onClose: () => void; onOpenTask: (id: number) => void; goAgenda: () => void; goPromotions: () => void }) {
   const ui = useUi();
   const list = (title: string, ts: Task[], cls = '') => ts.length > 0 && (
     <><h5 className={cls}>{title} · {ts.length}</h5>
       <ul className="mini-list">{ts.map((t) => <li key={t.id} onClick={() => onOpenTask(t.id)}><span className="task-title">{t.title}</span><small className="muted">{fmtDate(t.due_date)}{t.due_time ? ' ' + t.due_time : ''}</small></li>)}</ul></>
   );
-  const empty = !center.overdue.length && !center.today.length && !center.upcoming.length && !center.reminders.length;
+  const empty = !center.overdue.length && !center.today.length && !center.upcoming.length && !center.reminders.length && !center.promotions.length;
   return (
     <div className="popover notif" onMouseDown={(e) => e.stopPropagation()}>
       <div className="row"><strong><Bell size={14} /> Notificações</strong><span className="grow" /><button className="link" onClick={goAgenda}>Abrir agenda</button><button className="icon" onClick={onClose}><X size={14} /></button></div>
@@ -17,6 +17,8 @@ export function NotificationCenterPanel({ center, onClose, onOpenTask, goAgenda 
       {list('Atrasadas', center.overdue, 'danger-text')}
       {list('Para hoje', center.today)}
       {list('Próximos 3 dias', center.upcoming)}
+      {center.promotions.length > 0 && <><h5>Promoções vencendo · {center.promotions.length}</h5>
+        <ul className="mini-list">{center.promotions.map((p) => <li key={'p' + p.id} onClick={goPromotions}><span className="task-title">{p.name}</span><small className="muted">{p.days_left === 0 ? 'termina hoje' : p.days_left === 1 ? 'amanhã' : `em ${p.days_left} dias`}</small></li>)}</ul></>}
       {center.reminders.length > 0 && <><h5>Lembretes</h5>
         <ul className="mini-list">{center.reminders.map((r) => (
           <li key={r.id} className={r.fired_at ? 'fired' : ''}>

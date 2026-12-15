@@ -52,6 +52,10 @@ const api: WorkspaceApi = {
   } as WorkspaceApi['files'],
   reminders: { list: call('reminders:list'), create: call('reminders:create'), remove: call('reminders:remove'), dismiss: call('reminders:dismiss'), snooze: call('reminders:snooze'), center: call('reminders:center') } as WorkspaceApi['reminders'],
   agenda: { range: call('agenda:range') } as WorkspaceApi['agenda'],
+  promotions: {
+    list: call('promotions:list'), stats: call('promotions:stats'), get: call('promotions:get'), create: call('promotions:create'), update: call('promotions:update'),
+    duplicate: call('promotions:duplicate'), renew: call('promotions:renew'), remove: call('promotions:remove'), importText: call('promotions:importText'),
+  } as WorkspaceApi['promotions'],
   floating: { list: call('floating:list'), get: call('floating:get'), create: call('floating:create'), update: call('floating:update'), open: call('floating:open'), close: call('floating:close'), remove: call('floating:remove') } as WorkspaceApi['floating'],
   capture: { sources: call('capture:sources'), take: call('capture:take'), region: call('capture:region'), send: call('capture:send'), regionInit: call('capture:regionInit'), regionDone: call('capture:regionDone') } as WorkspaceApi['capture'],
   onEvent(cb) {

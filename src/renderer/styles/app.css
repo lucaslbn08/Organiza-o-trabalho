@@ -363,3 +363,26 @@ body.sticky-body { background: transparent; overflow: hidden; }
 .more-btn { margin: 10px auto; display: flex; }
 .error-box { margin: 24px; padding: 16px; border: 1px solid var(--danger); border-radius: 8px; background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
 .backup-actions label.row { flex-wrap: nowrap; align-items: flex-start; } .backup-actions label.row input { margin-top: 3px; flex: none; }
+
+/* ---------- Promoções ML ---------- */
+.promo-sub { margin: -6px 0 12px; font-size: .9em; }
+.promo-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.promo-stat { background: var(--panel); border: 1px solid var(--border); border-top: 3px solid var(--ps); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; text-align: left; cursor: pointer; }
+.promo-stat strong { font-size: 1.5rem; } .promo-stat span { color: var(--muted); font-size: .85em; }
+.promo-stat.on { background: color-mix(in srgb, var(--ps) 15%, var(--panel)); }
+.ps-ativa { --ps: #22c55e; } .ps-vencendo { --ps: #f59e0b; } .ps-encerrada { --ps: #ef4444; } .ps-planejada { --ps: #3b82f6; } .ps-cancelada { --ps: #94a3b8; }
+.promo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.promo-card { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--ps); border-radius: 8px; padding: 10px 8px 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; min-height: 92px; }
+.promo-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); border-left-color: var(--ps); }
+.promo-card.focus { box-shadow: 0 0 0 2px var(--accent); }
+.promo-card.ps-encerrada, .promo-card.ps-cancelada { opacity: .75; }
+.promo-top { flex-wrap: nowrap; } .promo-range { flex: 1; font-size: .74rem; text-transform: uppercase; letter-spacing: .02em; color: var(--muted); }
+.promo-name { font-size: .98rem; word-break: break-word; }
+.promo-meta { gap: 8px; font-size: .85em; } .promo-meta small { display: inline-flex; align-items: center; gap: 3px; }
+.promo-badge { font-size: .72rem; font-weight: 600; padding: 1px 7px; border-radius: 10px; background: color-mix(in srgb, var(--ps) 20%, transparent); color: var(--text); border: 1px solid color-mix(in srgb, var(--ps) 60%, transparent); }
+.promo-disc { color: var(--accent); }
+.promo-renew { align-self: flex-start; padding: 3px 10px; font-size: .85em; }
+.promo-modal { width: min(620px, 94vw); max-height: 92vh; overflow: auto; }
+.promo-dur { margin-top: -4px; } .promo-dur .chip { font-size: .8em; padding: 1px 8px; }
+.agenda-item.promo { border-left-color: #f59e0b; background: color-mix(in srgb, #f59e0b 12%, transparent); }
+@media (max-width: 1000px) { .promo-stats { grid-template-columns: repeat(3, 1fr); } }
