@@ -43,9 +43,9 @@ export function searchAll(db: DB, ws: number, q: string, types: SearchType[] = [
     hits.push(...rows.map((r) => ({ type: 'file' as const, id: r.id, title: r.name, snippet: r.folder, extra: r.mode === 'internal' ? 'Biblioteca' : 'Vínculo' })));
   }
   if (types.includes('promotion')) {
-    const rows = db.prepare(`SELECT id, name, start_date, end_date, items FROM promotions WHERE workspace_id = ? AND deleted_at IS NULL AND (name LIKE ? ESCAPE '\\' OR items LIKE ? ESCAPE '\\' OR notes LIKE ? ESCAPE '\\') ORDER BY end_date DESC LIMIT ?`).all(ws, s, s, s, limit) as { id: number; name: string; start_date: string; end_date: string; items: string }[];
+    const rows = db.prepare(`SELECT id, account, name, start_date, end_date, items FROM promotions WHERE workspace_id = ? AND deleted_at IS NULL AND (name LIKE ? ESCAPE '\\' OR items LIKE ? ESCAPE '\\' OR notes LIKE ? ESCAPE '\\') ORDER BY end_date DESC LIMIT ?`).all(ws, s, s, s, limit) as { id: number; account: string; name: string; start_date: string; end_date: string; items: string }[];
     const br = (d: string) => d.split('-').reverse().join('/');
-    hits.push(...rows.map((r) => ({ type: 'promotion' as const, id: r.id, title: r.name, snippet: `${br(r.start_date)} a ${br(r.end_date)}` })));
+    hits.push(...rows.map((r) => ({ type: 'promotion' as const, id: r.id, title: r.name, snippet: `${r.account} · ${br(r.start_date)} a ${br(r.end_date)}` })));
   }
   return hits;
 }

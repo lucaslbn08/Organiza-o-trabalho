@@ -18,7 +18,7 @@ export function NotificationCenterPanel({ center, onClose, onOpenTask, goAgenda,
       {list('Para hoje', center.today)}
       {list('Próximos 3 dias', center.upcoming)}
       {center.promotions.length > 0 && <><h5>Promoções vencendo · {center.promotions.length}</h5>
-        <ul className="mini-list">{center.promotions.map((p) => <li key={'p' + p.id} onClick={goPromotions}><span className="task-title">{p.name}</span><small className="muted">{p.days_left === 0 ? 'termina hoje' : p.days_left === 1 ? 'amanhã' : `em ${p.days_left} dias`}</small></li>)}</ul></>}
+        <ul className="mini-list">{center.promotions.map((p) => <li key={'p' + p.id} onClick={goPromotions}><span className="task-title"><span className={`acc-tag acc-${p.account}`}>{p.account}</span>{p.name}</span><small className="muted">{p.days_left === 0 ? 'termina hoje' : p.days_left === 1 ? 'amanhã' : `em ${p.days_left} dias`}</small></li>)}</ul></>}
       {center.reminders.length > 0 && <><h5>Lembretes</h5>
         <ul className="mini-list">{center.reminders.map((r) => (
           <li key={r.id} className={r.fired_at ? 'fired' : ''}>

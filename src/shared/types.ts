@@ -132,17 +132,19 @@ export type PromotionStatus = 'planejada' | 'ativa' | 'vencendo' | 'encerrada' |
 export const PROMO_STATUS_LABEL: Record<PromotionStatus, string> = { planejada: 'Planejada', ativa: 'Ativa', vencendo: 'Vencendo', encerrada: 'Encerrada', cancelada: 'Cancelada' };
 export type PromotionKind = 'desconto' | 'preco' | 'frete' | 'cupom' | 'outro';
 export const PROMO_KIND_LABEL: Record<PromotionKind, string> = { desconto: 'Desconto', preco: 'Preço promocional', frete: 'Frete grátis', cupom: 'Cupom', outro: 'Outro' };
+export const PROMO_ACCOUNTS = ['PDM', 'TOP'] as const;
+export type PromoAccount = (typeof PROMO_ACCOUNTS)[number];
 export interface Promotion {
-  id: number; project_id: number | null; name: string; origin: 'seller' | 'ml'; kind: PromotionKind; discount: number | null; discount_unit: 'pct' | 'brl';
+  id: number; account: PromoAccount; project_id: number | null; name: string; origin: 'seller' | 'ml'; kind: PromotionKind; discount: number | null; discount_unit: 'pct' | 'brl';
   start_date: string; end_date: string; cancelled: 0 | 1; items: string; url: string; notes: string; renewed_from: number | null; renewed_by: number | null;
   status: PromotionStatus; days_left: number; created_at: string; updated_at: string;
 }
 export interface PromotionInput {
-  name: string; origin?: 'seller' | 'ml'; kind?: PromotionKind; discount?: number | null; discount_unit?: 'pct' | 'brl';
+  account?: PromoAccount; name: string; origin?: 'seller' | 'ml'; kind?: PromotionKind; discount?: number | null; discount_unit?: 'pct' | 'brl';
   start_date: string; end_date: string; items?: string; url?: string; notes?: string; project_id?: number | null; cancelled?: boolean;
 }
-export interface PromotionQuery { search?: string; origin?: 'seller' | 'ml'; statuses?: PromotionStatus[]; project_id?: number }
-export interface PromotionStats { total: number; ativa: number; vencendo: number; encerrada: number; planejada: number; cancelada: number; seller: number; ml: number }
+export interface PromotionQuery { account?: PromoAccount; search?: string; origin?: 'seller' | 'ml'; statuses?: PromotionStatus[]; project_id?: number }
+export interface PromotionStats { PDM: number; TOP: number; total: number; ativa: number; vencendo: number; encerrada: number; planejada: number; cancelada: number; seller: number; ml: number }
 
 export interface BackupVerifyReport {
   ok: boolean; errors: string[]; warnings: string[]; compatible: boolean; needsMigration: boolean; counts: Record<string, number>; totalSize: number;
@@ -236,7 +238,7 @@ export interface WorkspaceApi {
     list(q?: PromotionQuery): Promise<Promotion[]>; stats(): Promise<PromotionStats>; get(id: number): Promise<Promotion>;
     create(input: PromotionInput): Promise<Promotion>; update(id: number, patch: Partial<PromotionInput>): Promise<Promotion>;
     duplicate(id: number): Promise<Promotion>; renew(id: number, input?: { start_date?: string; end_date?: string }): Promise<Promotion>;
-    remove(id: number): Promise<void>; importText(text: string, origin: 'seller' | 'ml'): Promise<{ created: number; skipped: string[]; errors: string[] }>;
+    remove(id: number): Promise<void>; importText(text: string, origin: 'seller' | 'ml', account: PromoAccount): Promise<{ created: number; skipped: string[]; errors: string[] }>;
   };
   floating: {
     list(): Promise<FloatingNote[]>; get(id: number): Promise<FloatingNote>;

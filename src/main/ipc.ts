@@ -274,12 +274,12 @@ export function registerIpc(ctx: IpcContext): { planning: PlanningService; stick
   // ---------- promoções (controle manual; sem integração com o Mercado Livre) ----------
   const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
   const promoInput = z.object({
-    name: z.string().trim().min(1).max(300), origin: z.enum(['seller', 'ml']).optional(), kind: z.enum(['desconto', 'preco', 'frete', 'cupom', 'outro']).optional(),
+    account: z.enum(['PDM', 'TOP']).optional(), name: z.string().trim().min(1).max(300), origin: z.enum(['seller', 'ml']).optional(), kind: z.enum(['desconto', 'preco', 'frete', 'cupom', 'outro']).optional(),
     discount: z.number().min(0).max(1_000_000).nullable().optional(), discount_unit: z.enum(['pct', 'brl']).optional(),
     start_date: isoDate, end_date: isoDate, items: z.string().max(100000).optional(), url: z.string().max(2000).optional(),
     notes: z.string().max(100000).optional(), project_id: id.nullable().optional(), cancelled: z.boolean().optional(),
   });
-  handle('promotions:list', [z.object({ search: z.string().max(200).optional(), origin: z.enum(['seller', 'ml']).optional(), statuses: z.array(z.enum(['planejada', 'ativa', 'vencendo', 'encerrada', 'cancelada'])).optional(), project_id: id.optional() }).optional()], (q) => promotions.list(q ?? {}));
+  handle('promotions:list', [z.object({ account: z.enum(['PDM', 'TOP']).optional(), search: z.string().max(200).optional(), origin: z.enum(['seller', 'ml']).optional(), statuses: z.array(z.enum(['planejada', 'ativa', 'vencendo', 'encerrada', 'cancelada'])).optional(), project_id: id.optional() }).optional()], (q) => promotions.list(q ?? {}));
   handle('promotions:stats', [], () => promotions.stats());
   handle('promotions:get', [id], (i) => promotions.get(i));
   handle('promotions:create', [promoInput], (i) => promotions.create(i), 'promotions');
@@ -287,7 +287,7 @@ export function registerIpc(ctx: IpcContext): { planning: PlanningService; stick
   handle('promotions:duplicate', [id], (i) => promotions.duplicate(i), 'promotions');
   handle('promotions:renew', [id, z.object({ start_date: isoDate.optional(), end_date: isoDate.optional() }).optional()], (i, d) => promotions.renew(i, d ?? {}), 'promotions');
   handle('promotions:remove', [id], (i) => promotions.remove(i), 'promotions');
-  handle('promotions:importText', [z.string().max(2_000_000), z.enum(['seller', 'ml'])], (t, o) => promotions.importText(t, o), 'promotions');
+  handle('promotions:importText', [z.string().max(2_000_000), z.enum(['seller', 'ml']), z.enum(['PDM', 'TOP']).optional()], (t, o, a) => promotions.importText(t, o, a ?? 'PDM'), 'promotions');
 
   // ---------- notas flutuantes ----------
   handle('floating:list', [], () => floating.list());

@@ -342,6 +342,28 @@ INSERT OR IGNORE INTO promotions (workspace_id, name, start_date, end_date) VALU
   (1, 'hobby03-08-14-26-15-16-06', '2026-12-12', '2027-01-11');
 `,
   },
+  {
+    version: 7,
+    name: 'promoções: divisão por conta (PDM e TOP) + promoções da TOP',
+    up: `
+ALTER TABLE promotions ADD COLUMN account TEXT NOT NULL DEFAULT 'PDM' CHECK (account IN ('PDM','TOP'));
+DROP INDEX idx_promotions_unique;
+CREATE UNIQUE INDEX idx_promotions_unique ON promotions(workspace_id, account, name, start_date) WHERE deleted_at IS NULL;
+INSERT OR IGNORE INTO promotions (workspace_id, account, name, start_date, end_date) VALUES
+  (1, 'TOP', 'POP TODOS', '2026-11-17', '2026-12-17'),
+  (1, 'TOP', 'SNOW LATAO - TODOS ADPT', '2026-11-26', '2026-12-26'),
+  (1, 'TOP', 'HOBBY 1 GF EXTRA TODOS', '2026-12-01', '2026-12-31'),
+  (1, 'TOP', 'TODOS HOBBY 1GF', '2026-12-02', '2027-01-01'),
+  (1, 'TOP', 'MNL-12-06-ORIGINAL - TOP', '2026-12-02', '2027-01-01'),
+  (1, 'TOP', 'SNOW TODOS ADPTS 1GF EXTR', '2026-12-05', '2027-01-04'),
+  (1, 'TOP', 'MNL-01 - SEM MOLA', '2026-12-10', '2027-01-09'),
+  (1, 'TOP', 'MANGUEIRA 10 METROS NYLON', '2026-12-10', '2027-01-09'),
+  (1, 'TOP', 'MANGUEIRA 15 METROS NYLON', '2026-12-10', '2027-01-09'),
+  (1, 'TOP', 'MANGUEIRA 12 METROS NYLON', '2026-12-11', '2027-01-10'),
+  (1, 'TOP', 'MANGUEIRA 08 METROS NYLON', '2026-12-11', '2027-01-10'),
+  (1, 'TOP', 'MNE - TODAS', '2026-12-14', '2027-01-13');
+`,
+  },
 ];
 
 export const LATEST_DB_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

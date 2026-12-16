@@ -1,7 +1,7 @@
 {
   "name": "workspace",
   "productName": "Workspace",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Workspace — organização pessoal offline para Windows: tarefas, Kanban, anotações, desenhos, quadros infinitos, agenda, arquivos e backup.",
   "main": "dist/main/main/index.js",
   "license": "UNLICENSED",

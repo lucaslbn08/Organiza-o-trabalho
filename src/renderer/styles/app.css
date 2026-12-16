@@ -386,3 +386,11 @@ body.sticky-body { background: transparent; overflow: hidden; }
 .promo-dur { margin-top: -4px; } .promo-dur .chip { font-size: .8em; padding: 1px 8px; }
 .agenda-item.promo { border-left-color: #f59e0b; background: color-mix(in srgb, #f59e0b 12%, transparent); }
 @media (max-width: 1000px) { .promo-stats { grid-template-columns: repeat(3, 1fr); } }
+
+.promo-accounts { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.promo-acc { display: flex; align-items: baseline; gap: 8px; padding: 8px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); cursor: pointer; color: var(--muted); }
+.promo-acc strong { font-size: 1.1rem; color: var(--text); } .promo-acc span { font-size: .85em; }
+.promo-acc em { font-style: normal; font-size: .75em; color: #f59e0b; border: 1px solid #f59e0b88; border-radius: 10px; padding: 0 7px; }
+.promo-acc.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--text); }
+.acc-tag { font-size: .68rem; font-weight: 700; padding: 0 5px; border-radius: 4px; margin-right: 6px; vertical-align: middle; color: #fff; }
+.acc-PDM { background: #6366f1; } .acc-TOP { background: #0ea5e9; }

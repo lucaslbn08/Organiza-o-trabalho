@@ -64,7 +64,7 @@ export function AgendaView({ onOpenTask, openPromotion }: { onOpenTask: (id: num
   );
   const promoChip = (p: Promotion) => (
     <div key={'p' + p.id} className="agenda-item promo" title={`Fim da promoção ${p.name}`} onClick={(e) => { e.stopPropagation(); openPromotion(p.id); }}>
-      <span>🏷</span><span className="ellipsis">Fim: {p.name}</span>
+      <span>🏷</span><span className="ellipsis">Fim: {p.account} · {p.name}</span>
     </div>
   );
   const remChip = (r: Reminder) => (

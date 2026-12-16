@@ -86,7 +86,7 @@ scripts/                   cópia das fontes do editor para uso offline
 | `reminders`, `notification_log` | lembretes e controle de avisos de prazo já enviados — v4 |
 | `floating_notes` | notas flutuantes: conteúdo, cor, posição, tamanho, fixação, aberta/fechada — v4 |
 | `tasks.due_time` | horário opcional do prazo — v4 |
-| `promotions` | promoções do Mercado Livre lançadas manualmente (período, desconto, itens, link, origem, renovação); situação calculada pelas datas — v6 |
+| `promotions` | promoções do Mercado Livre lançadas manualmente (período, desconto, itens, link, origem, renovação); situação calculada pelas datas — v6; `account` (PDM/TOP) — v7 |
 | `backup_log` | histórico de exportações, cópias de segurança e restaurações — v5 |
 | `canvas_links` | vínculos desenho/quadro ↔ tarefa/nota (limpos por gatilho ao excluir o alvo) — v3 |
 

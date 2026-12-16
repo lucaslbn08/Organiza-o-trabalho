@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Plus, Search, MoreVertical, Upload, RefreshCw, ExternalLink, BadgePercent } from 'lucide-react';
-import type { Promotion, PromotionInput, PromotionStatus, PromotionKind } from '../../shared/types';
-import { PROMO_STATUS_LABEL, PROMO_KIND_LABEL } from '../../shared/types';
+import type { Promotion, PromotionInput, PromotionStatus, PromotionKind, PromoAccount } from '../../shared/types';
+import { PROMO_STATUS_LABEL, PROMO_KIND_LABEL, PROMO_ACCOUNTS } from '../../shared/types';
 import { api, useQuery } from '../lib/api';
 import { useUi } from '../lib/ui';
 
@@ -31,6 +31,8 @@ const STATUSES: PromotionStatus[] = ['vencendo', 'ativa', 'planejada', 'encerrad
 
 export function PromotionsView({ focusId }: { focusId?: number }) {
   const ui = useUi();
+  const [account, setAccountState] = useState<PromoAccount | 'all'>(() => { try { return (localStorage.getItem('promoAccount') as PromoAccount | 'all') || 'PDM'; } catch { return 'PDM'; } });
+  const setAccount = (a: PromoAccount | 'all') => { setAccountState(a); try { localStorage.setItem('promoAccount', a); } catch { /* opcional */ } };
   const [origin, setOrigin] = useState<'seller' | 'ml' | 'all'>('all');
   const [statuses, setStatuses] = useState<PromotionStatus[]>([]);
   const [search, setSearch] = useState('');
@@ -38,7 +40,10 @@ export function PromotionsView({ focusId }: { focusId?: number }) {
   const [editing, setEditing] = useState<Promotion | 'new' | null>(null);
   const [renewing, setRenewing] = useState<Promotion | null>(null);
   const [importing, setImporting] = useState(false);
-  const { data: all = [] } = useQuery(() => api().promotions.list({ search: search || undefined }), [search]);
+  const { data: everything = [] } = useQuery(() => api().promotions.list({ search: search || undefined }), [search]);
+  const all = everything.filter((p) => account === 'all' || p.account === account);
+  const accCount = (a: PromoAccount) => everything.filter((p) => p.account === a).length;
+  const accAlert = (a: PromoAccount) => everything.filter((p) => p.account === a && p.status === 'vencendo' && !p.renewed_by).length;
   const { data: settings } = useQuery(() => api().settings.get());
   const byOrigin = all.filter((p) => origin === 'all' || p.origin === origin);
   const shown = useMemo(() => {
@@ -70,6 +75,14 @@ export function PromotionsView({ focusId }: { focusId?: number }) {
         <button className="btn" onClick={() => setImporting(true)}><Upload size={16} /> Importar lista</button>
         <button className="btn primary" onClick={() => setEditing('new')}><Plus size={16} /> Nova promoção</button>
       </header>
+      <div className="promo-accounts" role="tablist">
+        {PROMO_ACCOUNTS.map((a) => (
+          <button key={a} role="tab" aria-selected={account === a} className={`promo-acc ${account === a ? 'on' : ''}`} onClick={() => setAccount(a)}>
+            <strong>{a}</strong><span>{accCount(a)} promoções</span>{accAlert(a) > 0 && <em title="Vencendo sem renovação">{accAlert(a)} vencendo</em>}
+          </button>
+        ))}
+        <button role="tab" aria-selected={account === 'all'} className={`promo-acc all ${account === 'all' ? 'on' : ''}`} onClick={() => setAccount('all')}><strong>Todas</strong><span>{everything.length} promoções</span></button>
+      </div>
       <p className="muted promo-sub">Controle manual das promoções da Central de promoções do Mercado Livre. O Workspace não acessa o Mercado Livre: você lança e acompanha aqui; alertas avisam {settings?.promoAlertDays ?? 3} dia(s) antes de vencer.</p>
       <div className="promo-stats">
         {STATUSES.map((s) => (
@@ -98,7 +111,7 @@ export function PromotionsView({ focusId }: { focusId?: number }) {
                 <span className="promo-range">{rangeLabel(p.start_date, p.end_date)}</span>
                 <button className="icon ghost" title="Ações" onClick={(e) => { e.stopPropagation(); ui.menu(e, menu(p)); }}><MoreVertical size={16} /></button>
               </div>
-              <strong className="promo-name">{p.name}</strong>
+              <strong className="promo-name">{account === 'all' && <span className={`acc-tag acc-${p.account}`}>{p.account}</span>}{p.name}</strong>
               <div className="row promo-meta">
                 <span className={`promo-badge ps-${p.status}`}>{PROMO_STATUS_LABEL[p.status]}</span>
                 <small>{daysText(p)}</small>
@@ -113,20 +126,20 @@ export function PromotionsView({ focusId }: { focusId?: number }) {
           ))}
         </div>
       )}
-      {editing && <PromoEditor promo={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onRenew={(p) => { setEditing(null); setRenewing(p); }} />}
+      {editing && <PromoEditor defaultAccount={account === 'all' ? 'PDM' : account} promo={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onRenew={(p) => { setEditing(null); setRenewing(p); }} />}
       {renewing && <RenewModal promo={renewing} onClose={() => setRenewing(null)} />}
-      {importing && <ImportModal onClose={() => setImporting(false)} />}
+      {importing && <ImportModal defaultAccount={account === 'all' ? 'PDM' : account} onClose={() => setImporting(false)} />}
     </div>
   );
 }
 
-function PromoEditor({ promo, onClose, onRenew }: { promo: Promotion | null; onClose: () => void; onRenew: (p: Promotion) => void }) {
+function PromoEditor({ promo, onClose, onRenew, defaultAccount }: { promo: Promotion | null; onClose: () => void; onRenew: (p: Promotion) => void; defaultAccount: PromoAccount }) {
   const ui = useUi();
   const t = today();
   const [f, setF] = useState<PromotionInput>(() => promo ? {
-    name: promo.name, origin: promo.origin, kind: promo.kind, discount: promo.discount, discount_unit: promo.discount_unit, start_date: promo.start_date,
+    account: promo.account, name: promo.name, origin: promo.origin, kind: promo.kind, discount: promo.discount, discount_unit: promo.discount_unit, start_date: promo.start_date,
     end_date: promo.end_date, items: promo.items, url: promo.url, notes: promo.notes, project_id: promo.project_id,
-  } : { name: '', origin: 'seller', kind: 'desconto', discount: null, discount_unit: 'pct', start_date: t, end_date: addDays(t, 30), items: '', url: '', notes: '', project_id: null });
+  } : { account: defaultAccount, name: '', origin: 'seller', kind: 'desconto', discount: null, discount_unit: 'pct', start_date: t, end_date: addDays(t, 30), items: '', url: '', notes: '', project_id: null });
   const { data: projects = [] } = useQuery(() => api().projects.list());
   const set = (p: Partial<PromotionInput>) => setF((x) => ({ ...x, ...p }));
   const days = diff(f.start_date, f.end_date) + 1;
@@ -139,6 +152,7 @@ function PromoEditor({ promo, onClose, onRenew }: { promo: Promotion | null; onC
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); if (e.key === 'Enter' && e.ctrlKey) void save(); }}>
       <div className="modal promo-modal">
         <h3>{promo ? 'Editar promoção' : 'Nova promoção'}</h3>
+        <div className="row">Conta <div className="seg">{PROMO_ACCOUNTS.map((a) => <button key={a} className={f.account === a ? 'on' : ''} onClick={() => set({ account: a })}>{a}</button>)}</div></div>
         <label>Nome (como aparece no Mercado Livre)<input autoFocus value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Ex.: SFH1GE-17 ou SNOW POP TODOS" /></label>
         <div className="grid2">
           <label>Início<input type="date" value={f.start_date} onChange={(e) => e.target.value && set({ start_date: e.target.value, ...(e.target.value > f.end_date ? { end_date: e.target.value } : {}) })} /></label>
@@ -180,7 +194,7 @@ function RenewModal({ promo, onClose }: { promo: Promotion; onClose: () => void 
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
       <div className="modal small">
         <h3>Renovar promoção</h3>
-        <p><strong>{promo.name}</strong><br /><small className="muted">Atual: {rangeLabel(promo.start_date, promo.end_date)}</small></p>
+        <p><strong>{promo.account} · {promo.name}</strong><br /><small className="muted">Atual: {rangeLabel(promo.start_date, promo.end_date)}</small></p>
         <div className="grid2">
           <label>Novo início<input type="date" value={start} onChange={(e) => { if (!e.target.value) return; setStart(e.target.value); setEnd(addDays(e.target.value, dur)); }} /></label>
           <label>Novo fim<input type="date" value={end} min={start} onChange={(e) => e.target.value && setEnd(e.target.value)} /></label>
@@ -193,7 +207,8 @@ function RenewModal({ promo, onClose }: { promo: Promotion; onClose: () => void 
   );
 }
 
-function ImportModal({ onClose }: { onClose: () => void }) {
+function ImportModal({ onClose, defaultAccount }: { onClose: () => void; defaultAccount: PromoAccount }) {
+  const [account, setAccount] = useState<PromoAccount>(defaultAccount);
   const ui = useUi();
   const [text, setText] = useState('');
   const [origin, setOrigin] = useState<'seller' | 'ml'>('seller');
@@ -206,6 +221,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
           (ex.: <code>KIT A; 20/12/2026; 19/01/2027; 10%</code>) ou o texto copiado da Central de promoções (linha “DE 16 DE NOVEMBRO A 16 DE DEZEMBRO” seguida do nome).
           Promoções já cadastradas (mesmo nome e início) são ignoradas.</small>
         <textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} placeholder={'SFH1GE-17; 17/11/2026; 17/12/2026\nou\nDE 17 DE NOVIEMBRE A 17 DE DICIEMBRE\nSFH1GE-17'} autoFocus />
+        <div className="row">Conta <div className="seg">{PROMO_ACCOUNTS.map((a) => <button key={a} className={account === a ? 'on' : ''} onClick={() => setAccount(a)}>{a}</button>)}</div></div>
         <label className="row">Criadas por <select value={origin} onChange={(e) => setOrigin(e.target.value as 'seller')}><option value="seller">Você</option><option value="ml">Mercado Livre</option></select></label>
         {result && <div className={`card report ${result.errors.length ? 'bad' : 'ok'}`}>
           <strong>{result.created} promoção(ões) cadastrada(s).</strong>
@@ -213,7 +229,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
           {result.errors.map((e) => <small key={e} className="danger-text">• {e}</small>)}
         </div>}
         <div className="row end"><button className="btn" onClick={onClose}>Fechar</button>
-          <button className="btn primary" disabled={!text.trim()} onClick={async () => { const r = await ui.run(api().promotions.importText(text, origin)); if (r) { setResult(r); if (!r.errors.length) setText(''); } }}>Importar</button></div>
+          <button className="btn primary" disabled={!text.trim()} onClick={async () => { const r = await ui.run(api().promotions.importText(text, origin, account)); if (r) { setResult(r); if (!r.errors.length) setText(''); } }}>Importar</button></div>
       </div>
     </div>
   );

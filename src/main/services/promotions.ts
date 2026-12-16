@@ -1,5 +1,5 @@
 import type { DB } from '../db/connection';
-import type { Promotion, PromotionInput, PromotionQuery, PromotionStats, PromotionStatus } from '../../shared/types';
+import type { PromoAccount, Promotion, PromotionInput, PromotionQuery, PromotionStats, PromotionStatus } from '../../shared/types';
 import { logHistory } from './history';
 
 const now = () => new Date().toISOString();
@@ -77,6 +77,7 @@ export class PromotionService {
   list(q: PromotionQuery = {}, today = localToday()): Promotion[] {
     const where = ['p.workspace_id = ?', 'p.deleted_at IS NULL']; const args: unknown[] = [this.ws()];
     if (q.origin) { where.push('p.origin = ?'); args.push(q.origin); }
+    if (q.account) { where.push('p.account = ?'); args.push(q.account); }
     if (q.project_id) { where.push('p.project_id = ?'); args.push(q.project_id); }
     if (q.search?.trim()) {
       const s = `%${q.search.trim().replace(/[%_\\]/g, (c) => '\\' + c)}%`;
@@ -88,10 +89,10 @@ export class PromotionService {
     return q.statuses?.length ? out.filter((p) => q.statuses!.includes(p.status)) : out;
   }
 
-  stats(today = localToday()): PromotionStats {
+  stats(today = localToday(), account?: PromoAccount): PromotionStats {
     const all = this.list({}, today);
-    const s: PromotionStats = { total: all.length, ativa: 0, vencendo: 0, encerrada: 0, planejada: 0, cancelada: 0, seller: 0, ml: 0 };
-    for (const p of all) { s[p.status]++; s[p.origin]++; }
+    const s: PromotionStats = { PDM: all.filter((p) => p.account === 'PDM').length, TOP: all.filter((p) => p.account === 'TOP').length, total: all.length, ativa: 0, vencendo: 0, encerrada: 0, planejada: 0, cancelada: 0, seller: 0, ml: 0 };
+    for (const p of all.filter((x) => !account || x.account === account)) { s[p.status]++; s[p.origin]++; }
     return s;
   }
 
@@ -105,12 +106,13 @@ export class PromotionService {
   create(i: PromotionInput & { renewed_from?: number }): Promotion {
     this.validate(i);
     return this.db.transaction(() => {
-      const dup = this.db.prepare('SELECT id FROM promotions WHERE workspace_id = ? AND name = ? AND start_date = ? AND deleted_at IS NULL').get(this.ws(), i.name.trim(), i.start_date);
-      if (dup) throw new Error(`Já existe a promoção "${i.name.trim()}" começando em ${i.start_date.split('-').reverse().join('/')}.`);
-      const id = Number(this.db.prepare(`INSERT INTO promotions (workspace_id, project_id, name, origin, kind, discount, discount_unit, start_date, end_date, cancelled, items, url, notes, renewed_from)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(this.ws(), i.project_id ?? null, i.name.trim(), i.origin ?? 'seller', i.kind ?? 'desconto', i.discount ?? null,
+      const account = i.account ?? 'PDM';
+      const dup = this.db.prepare('SELECT id FROM promotions WHERE workspace_id = ? AND account = ? AND name = ? AND start_date = ? AND deleted_at IS NULL').get(this.ws(), account, i.name.trim(), i.start_date);
+      if (dup) throw new Error(`Já existe na ${account} a promoção "${i.name.trim()}" começando em ${i.start_date.split('-').reverse().join('/')}.`);
+      const id = Number(this.db.prepare(`INSERT INTO promotions (workspace_id, account, project_id, name, origin, kind, discount, discount_unit, start_date, end_date, cancelled, items, url, notes, renewed_from)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(this.ws(), account, i.project_id ?? null, i.name.trim(), i.origin ?? 'seller', i.kind ?? 'desconto', i.discount ?? null,
         i.discount_unit ?? 'pct', i.start_date, i.end_date, i.cancelled ? 1 : 0, i.items ?? '', i.url?.trim() ?? '', i.notes ?? '', i.renewed_from ?? null).lastInsertRowid);
-      logHistory(this.db, this.ws(), 'promotion', id, i.renewed_from ? 'promoção renovada' : 'promoção criada', i.name.trim());
+      logHistory(this.db, this.ws(), 'promotion', id, i.renewed_from ? 'promoção renovada' : 'promoção criada', `${account} · ${i.name.trim()}`);
       return this.get(id);
     })();
   }
@@ -119,13 +121,13 @@ export class PromotionService {
     const cur = this.row(id);
     this.validate(p, cur);
     const next = {
-      name: p.name?.trim() ?? cur.name, origin: p.origin ?? cur.origin, kind: p.kind ?? cur.kind,
+      account: p.account ?? cur.account, name: p.name?.trim() ?? cur.name, origin: p.origin ?? cur.origin, kind: p.kind ?? cur.kind,
       discount: p.discount !== undefined ? p.discount : cur.discount, discount_unit: p.discount_unit ?? cur.discount_unit,
       start_date: p.start_date ?? cur.start_date, end_date: p.end_date ?? cur.end_date, cancelled: p.cancelled === undefined ? cur.cancelled : p.cancelled ? 1 : 0,
       items: p.items ?? cur.items, url: p.url?.trim() ?? cur.url, notes: p.notes ?? cur.notes, project_id: p.project_id !== undefined ? p.project_id : cur.project_id,
     };
-    this.db.prepare(`UPDATE promotions SET name = ?, origin = ?, kind = ?, discount = ?, discount_unit = ?, start_date = ?, end_date = ?, cancelled = ?, items = ?, url = ?, notes = ?, project_id = ?, updated_at = ? WHERE id = ?`)
-      .run(next.name, next.origin, next.kind, next.discount, next.discount_unit, next.start_date, next.end_date, next.cancelled, next.items, next.url, next.notes, next.project_id, now(), id);
+    this.db.prepare(`UPDATE promotions SET account = ?, name = ?, origin = ?, kind = ?, discount = ?, discount_unit = ?, start_date = ?, end_date = ?, cancelled = ?, items = ?, url = ?, notes = ?, project_id = ?, updated_at = ? WHERE id = ?`)
+      .run(next.account, next.name, next.origin, next.kind, next.discount, next.discount_unit, next.start_date, next.end_date, next.cancelled, next.items, next.url, next.notes, next.project_id, now(), id);
     if (p.cancelled !== undefined && !!p.cancelled !== !!cur.cancelled) logHistory(this.db, this.ws(), 'promotion', id, p.cancelled ? 'promoção cancelada' : 'promoção reativada', cur.name);
     if (p.end_date && p.end_date !== cur.end_date) logHistory(this.db, this.ws(), 'promotion', id, 'fim alterado', `${cur.end_date} → ${p.end_date}`);
     return this.get(id);
@@ -134,7 +136,7 @@ export class PromotionService {
   duplicate(id: number): Promotion {
     const c = this.row(id);
     let name = `${c.name} (cópia)`; let n = 2;
-    while (this.db.prepare('SELECT 1 FROM promotions WHERE workspace_id = ? AND name = ? AND start_date = ? AND deleted_at IS NULL').get(this.ws(), name, c.start_date)) name = `${c.name} (cópia ${n++})`;
+    while (this.db.prepare('SELECT 1 FROM promotions WHERE workspace_id = ? AND account = ? AND name = ? AND start_date = ? AND deleted_at IS NULL').get(this.ws(), c.account, name, c.start_date)) name = `${c.name} (cópia ${n++})`;
     return this.create({ ...c, name, cancelled: false, renewed_from: undefined });
   }
 
@@ -144,14 +146,14 @@ export class PromotionService {
     const duration = daysBetween(c.start_date, c.end_date);
     const start = dates.start_date ?? (c.end_date >= today ? addDays(c.end_date, 1) : today);
     const end = dates.end_date ?? addDays(start, duration);
-    return this.create({ name: c.name, origin: c.origin, kind: c.kind, discount: c.discount, discount_unit: c.discount_unit, start_date: start, end_date: end,
+    return this.create({ account: c.account, name: c.name, origin: c.origin, kind: c.kind, discount: c.discount, discount_unit: c.discount_unit, start_date: start, end_date: end,
       items: c.items, url: c.url, notes: c.notes, project_id: c.project_id, renewed_from: c.id });
   }
 
   remove(id: number): void { const r = this.row(id); this.db.prepare('UPDATE promotions SET deleted_at = ? WHERE id = ?').run(now(), id); logHistory(this.db, this.ws(), 'promotion', id, 'enviada para a lixeira', r.name); }
   restore(id: number): void {
     const r = this.row(id, true);
-    if (this.db.prepare('SELECT 1 FROM promotions WHERE workspace_id = ? AND name = ? AND start_date = ? AND deleted_at IS NULL AND id <> ?').get(this.ws(), r.name, r.start_date, id))
+    if (this.db.prepare('SELECT 1 FROM promotions WHERE workspace_id = ? AND account = ? AND name = ? AND start_date = ? AND deleted_at IS NULL AND id <> ?').get(this.ws(), r.account, r.name, r.start_date, id))
       throw new Error('Já existe outra promoção com o mesmo nome e início.');
     this.db.prepare('UPDATE promotions SET deleted_at = NULL WHERE id = ?').run(id); logHistory(this.db, this.ws(), 'promotion', id, 'restaurada', r.name);
   }
@@ -166,7 +168,7 @@ export class PromotionService {
    * Formatos: "Nome; 16/11/2026; 16/12/2026" (desconto opcional na 4ª coluna, ex.: "15%" ou "R$ 10")
    * ou no estilo da Central de promoções: "DE 16 DE NOVEMBRO A 16 DE DEZEMBRO" seguido do nome na linha de baixo.
    */
-  importText(text: string, origin: 'seller' | 'ml' = 'seller', today = localToday()): { created: number; skipped: string[]; errors: string[] } {
+  importText(text: string, origin: 'seller' | 'ml' = 'seller', account: PromoAccount = 'PDM', today = localToday()): { created: number; skipped: string[]; errors: string[] } {
     const year = Number(today.slice(0, 4));
     const res = { created: 0, skipped: [] as string[], errors: [] as string[] };
     const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -191,8 +193,8 @@ export class PromotionService {
     }
     this.db.transaction(() => {
       for (const e of entries) {
-        if (this.db.prepare('SELECT 1 FROM promotions WHERE workspace_id = ? AND name = ? AND start_date = ? AND deleted_at IS NULL').get(this.ws(), e.name, e.start)) { res.skipped.push(e.name); continue; }
-        try { this.create({ name: e.name, origin, start_date: e.start, end_date: e.end, discount: e.discount, discount_unit: e.unit }); res.created++; }
+        if (this.db.prepare('SELECT 1 FROM promotions WHERE workspace_id = ? AND account = ? AND name = ? AND start_date = ? AND deleted_at IS NULL').get(this.ws(), account, e.name, e.start)) { res.skipped.push(e.name); continue; }
+        try { this.create({ account, name: e.name, origin, start_date: e.start, end_date: e.end, discount: e.discount, discount_unit: e.unit }); res.created++; }
         catch (err) { res.errors.push(`${e.name}: ${(err as Error).message}`); }
       }
     })();

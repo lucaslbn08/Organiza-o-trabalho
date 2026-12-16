@@ -10,7 +10,7 @@ const T = '2026-12-15';
 describe('Promoções do print já cadastradas', () => {
   it('26 promoções criadas por você, com datas corretas', async () => {
     const { promotions } = await openApp(':memory:');
-    const all = promotions.list({}, T);
+    const all = promotions.list({ account: 'PDM' }, T);
     expect(all).toHaveLength(26);
     expect(all.every((p) => p.origin === 'seller')).toBe(true);
     const by = Object.fromEntries(all.map((p) => [p.name, p]));
@@ -20,8 +20,8 @@ describe('Promoções do print já cadastradas', () => {
     expect(by['hobby03-08-14-26-15-16-06']).toMatchObject({ start_date: '2026-12-12', end_date: '2027-01-11' });
     expect(by['Mix - Snow Alumínio 2'].end_date).toBe('2026-12-25');
     // em 15/12: as que terminam até 18/12 estão "vencendo" (alerta de 3 dias)
-    const s = promotions.stats(T);
-    expect(s).toMatchObject({ total: 26, vencendo: 8, encerrada: 0, planejada: 0 });
+    const s = promotions.stats(T, 'PDM');
+    expect(s).toMatchObject({ PDM: 26, TOP: 12, vencendo: 8, encerrada: 0, planejada: 0 });
     expect(all[0].days_left).toBe(1);
   });
 
@@ -29,7 +29,30 @@ describe('Promoções do print já cadastradas', () => {
     const dir = tmpDir(); const db = openDatabase(path.join(dir, 'x.sqlite'));
     for (const m of MIGRATIONS.slice(0, 5)) db.transaction(() => { db.exec(m.up); db.pragma(`user_version = ${m.version}`); })();
     await migrate(db, path.join(dir, 'b'));
-    expect((db.prepare('SELECT COUNT(*) n FROM promotions').get() as { n: number }).n).toBe(26);
+    expect((db.prepare("SELECT COUNT(*) n FROM promotions WHERE account = 'PDM'").get() as { n: number }).n).toBe(26);
+    expect((db.prepare("SELECT COUNT(*) n FROM promotions WHERE account = 'TOP'").get() as { n: number }).n).toBe(12);
+  });
+});
+
+describe('Divisão PDM / TOP', () => {
+  it('12 promoções da TOP do print, separadas da PDM', async () => {
+    const { promotions } = await openApp(':memory:');
+    const top = promotions.list({ account: 'TOP' }, T);
+    expect(top).toHaveLength(12);
+    const by = Object.fromEntries(top.map((p) => [p.name, p]));
+    expect(by['POP TODOS']).toMatchObject({ start_date: '2026-11-17', end_date: '2026-12-17', status: 'vencendo' });
+    expect(by['TODOS HOBBY 1GF']).toMatchObject({ start_date: '2026-12-02', end_date: '2027-01-01' });
+    expect(by['MNE - TODAS']).toMatchObject({ start_date: '2026-12-14', end_date: '2027-01-13' });
+    // mesmo nome e início nas duas contas é permitido; na mesma conta, não
+    expect(promotions.list({ search: 'SNOW LATAO' }, T).map((p) => p.account).sort()).toEqual(['PDM', 'TOP']);
+    expect(() => promotions.create({ account: 'TOP', name: 'POP TODOS', start_date: '2026-11-17', end_date: '2026-12-20' })).toThrow(/TOP/);
+    const n = promotions.create({ account: 'TOP', name: 'Nova TOP', start_date: '2026-12-16', end_date: '2026-12-30' });
+    expect(promotions.renew(n.id, {}, T).account).toBe('TOP');
+    expect(promotions.duplicate(n.id).account).toBe('TOP');
+    expect(promotions.importText('ZZTESTE; 20/12/2026; 30/12/2026', 'seller', 'TOP', T).created).toBe(1);
+    expect(promotions.list({ account: 'TOP', search: 'ZZTESTE' }, T)).toHaveLength(1);
+    promotions.update(n.id, { account: 'PDM' });
+    expect(promotions.get(n.id).account).toBe('PDM');
   });
 });
 
@@ -74,10 +97,10 @@ describe('Gestão de promoções', () => {
 
   it('importa lista colada do Excel e no formato da Central de promoções', async () => {
     const { promotions } = await openApp(':memory:');
-    const r1 = promotions.importText('Nome\tInício\tFim\tDesconto\nKIT A\t20/12/2026\t19/01/2027\t10%\nKIT B; 21/12; 20/01; R$ 5,50\nKIT A\t20/12/2026\t19/01/2027', 'seller', T);
+    const r1 = promotions.importText('Nome\tInício\tFim\tDesconto\nKIT A\t20/12/2026\t19/01/2027\t10%\nKIT B; 21/12; 20/01; R$ 5,50\nKIT A\t20/12/2026\t19/01/2027', 'seller', 'PDM', T);
     expect(r1).toMatchObject({ created: 2, skipped: ['KIT A'] });
     expect(promotions.list({ search: 'KIT B' }, T)[0]).toMatchObject({ start_date: '2026-12-21', end_date: '2027-01-20', discount: 5.5, discount_unit: 'brl' });
-    const r2 = promotions.importText('DE 28 DE DICIEMBRE A 27 DE ENERO\nPROMO ML\nDE 1 A 31 DE ENERO DE 2027\nJANEIRO TODO\nlinha sem sentido', 'ml', T);
+    const r2 = promotions.importText('DE 28 DE DICIEMBRE A 27 DE ENERO\nPROMO ML\nDE 1 A 31 DE ENERO DE 2027\nJANEIRO TODO\nlinha sem sentido', 'ml', 'PDM', T);
     expect(r2.created).toBe(2); expect(r2.errors).toHaveLength(1);
     expect(promotions.list({ origin: 'ml' }, T).map((p) => [p.name, p.start_date, p.end_date])).toEqual([['PROMO ML', '2026-12-28', '2027-01-27'], ['JANEIRO TODO', '2027-01-01', '2027-01-31']]);
   });
@@ -95,7 +118,7 @@ describe('Gestão de promoções', () => {
     const first = promotions.takeExpiring(T);
     expect(first.map((p) => p.name)).toContain('SFH-10');
     expect(promotions.takeExpiring(T)).toHaveLength(0);
-    expect(planning.agenda('2026-12-14', '2026-12-20').promotions.length).toBe(26);
+    expect(planning.agenda('2026-12-14', '2026-12-20').promotions.length).toBe(38);
     expect(planning.center().promotions.length).toBeGreaterThanOrEqual(0);
   });
 });
